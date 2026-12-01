@@ -533,6 +533,27 @@ describe('Context header', () => {
     })
     expect(res.headers.get('X-Custom')).toBe('second')
   })
+
+  it('Should append Set-Cookie from headers record without dropping previous cookies', async () => {
+    setCookie(c, 'session', 'abc')
+    const jsonRes = c.json({ ok: true }, 200, { 'Set-Cookie': 'theme=dark' })
+    expect(jsonRes.headers.getSetCookie()).toEqual(['session=abc; Path=/', 'theme=dark'])
+
+    const c2 = new Context(req)
+    setCookie(c2, 'session', 'abc')
+    const arrayRes = c2.text('ok', 200, { 'Set-Cookie': ['a=1', 'b=2'] })
+    expect(arrayRes.headers.getSetCookie()).toEqual(['session=abc; Path=/', 'a=1', 'b=2'])
+
+    const c3 = new Context(req)
+    c3.header('Set-Cookie', 'first=1', { append: true })
+    const bodyRes = c3.body('ok', 200, { 'set-cookie': 'second=2' })
+    expect(bodyRes.headers.getSetCookie()).toEqual(['first=1', 'second=2'])
+
+    const c4 = new Context(req)
+    setCookie(c4, 'session', 'abc')
+    const htmlRes = await c4.html('<p>ok</p>', 200, { 'Set-Cookie': 'lang=en' })
+    expect(htmlRes.headers.getSetCookie()).toEqual(['session=abc; Path=/', 'lang=en'])
+  })
 })
 
 describe('Pass a ResponseInit to respond methods', () => {
